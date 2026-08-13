@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>เช็คอินรถขนส่ง</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy-900:#0B2545;
+    --navy-700:#13315C;
+    --amber-500:#F2A93B;
+    --amber-600:#DB9527;
+    --slate-50:#F5F7FA;
+    --slate-100:#E9EDF3;
+    --slate-400:#8996A8;
+    --slate-700:#3C4858;
+    --green-600:#2E9E5B;
+    --red-500:#E4572E;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Sarabun',sans-serif;
+    background:var(--slate-50);
+    color:var(--slate-700);
+    min-height:100vh;
+  }
+  header.app-header{
+    background:var(--navy-900);
+    color:#fff;
+    padding:18px 16px 22px;
+    border-radius:0 0 20px 20px;
+    box-shadow:0 4px 14px rgba(11,37,69,.25);
+  }
+  header.app-header h1{
+    margin:0 0 4px;
+    font-size:19px;
+    font-weight:700;
+    letter-spacing:.2px;
+  }
+  header.app-header p{
+    margin:0;
+    font-size:12.5px;
+    color:#AFC2DE;
+  }
+  .tracker{
+    display:flex;
+    align-items:center;
+    margin-top:16px;
+    position:relative;
+  }
+  .tracker .step{
+    flex:1;
+    text-align:center;
+    position:relative;
+    z-index:2;
+  }
+  .tracker .dot{
+    width:14px;height:14px;border-radius:50%;
+    background:var(--navy-700);
+    border:2px solid #4A6690;
+    margin:0 auto 6px;
+    transition:.3s;
+  }
+  .tracker .step.done .dot{ background:var(--amber-500); border-color:var(--amber-500);}
+  .tracker .step.current .dot{
+    background:#fff; border-color:var(--amber-500);
+    box-shadow:0 0 0 4px rgba(242,169,59,.35);
+  }
+  .tracker .line{
+    position:absolute; top:6px; left:0; right:0; height:2px;
+    background:#4A6690; z-index:1;
+  }
+  .tracker .line-fill{
+    position:absolute; top:6px; left:0; height:2px;
+    background:var(--amber-500); z-index:1; transition:.4s;
+  }
+  .tracker .label{
+    font-size:10px; color:#AFC2DE; line-height:1.3;
+  }
+  .tracker .step.current .label,.tracker .step.done .label{ color:#fff; font-weight:600;}
+
+  main{ padding:16px; padding-bottom:40px; max-width:520px; margin:0 auto;}
+
+  .card{
+    background:#fff;
+    border-radius:var(--radius);
+    padding:16px;
+    box-shadow:0 2px 10px rgba(20,40,70,.06);
+    margin-bottom:16px;
+  }
+  .card h2{
+    font-size:14px;
+    margin:0 0 12px;
+    color:var(--navy-900);
+    display:flex; align-items:center; gap:6px;
+  }
+  .field{ margin-bottom:12px; }
+  .field label{
+    display:block; font-size:12.5px; font-weight:600;
+    color:var(--slate-700); margin-bottom:5px;
+  }
+  .field input, .field select{
+    width:100%; padding:11px 12px; font-size:15px;
+    border:1.5px solid var(--slate-100); border-radius:10px;
+    font-family:inherit; background:var(--slate-50);
+    color:var(--navy-900);
+  }
+  .field input:focus, .field select:focus{
+    outline:none; border-color:var(--amber-500); background:#fff;
+  }
+
+  .status-grid{
+    display:grid; grid-template-columns:1fr 1fr; gap:10px;
+  }
+  .status-btn{
+    border:none; border-radius:12px; padding:16px 10px;
+    background:#fff; border:1.5px solid var(--slate-100);
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    font-family:inherit; font-size:13px; font-weight:600; color:var(--navy-900);
+    cursor:pointer; text-align:center; line-height:1.3;
+    border-left:5px solid var(--accent, var(--amber-500));
+    transition:.15s;
+  }
+  .status-btn:active{ transform:scale(.97); background:var(--slate-50); }
+  .status-btn .emoji{ font-size:22px; }
+  .status-btn[data-status="ออกเดินทาง"]{ --accent:#F2A93B; }
+  .status-btn[data-status="ถึงคลังรับสินค้า"]{ --accent:#3B82C4; }
+  .status-btn[data-status="ถึงสถานที่ปลายทาง"]{ --accent:#2E9E5B; }
+  .status-btn[data-status="ถึงลานจอด"]{ --accent:#8956C4; }
+
+  .list-item{
+    display:flex; align-items:center; gap:10px;
+    padding:12px 10px; border:1.5px solid var(--slate-100);
+    border-radius:10px; margin-bottom:8px; cursor:pointer;
+  }
+  .list-item.selected{ border-color:var(--amber-500); background:#FFF6E8; }
+  .list-item input{ width:18px; height:18px; }
+  .list-item span{ font-size:14.5px; }
+
+  .gps-box{
+    display:flex; align-items:center; gap:10px;
+    padding:12px; border-radius:10px; background:var(--slate-50);
+    font-size:13px; margin-bottom:12px;
+  }
+  .gps-box .dot-status{ width:9px;height:9px;border-radius:50%; background:var(--slate-400); flex-shrink:0;}
+  .gps-box.ok .dot-status{ background:var(--green-600); }
+  .gps-box.err .dot-status{ background:var(--red-500); }
+  .gps-box.loading .dot-status{ background:var(--amber-500); animation:pulse 1s infinite; }
+  @keyframes pulse{ 50%{opacity:.3;} }
+
+  .btn-primary{
+    width:100%; padding:14px; border:none; border-radius:12px;
+    background:var(--amber-500); color:var(--navy-900); font-weight:700;
+    font-size:15.5px; font-family:inherit; cursor:pointer;
+  }
+  .btn-primary:disabled{ background:var(--slate-100); color:var(--slate-400); }
+  .btn-secondary{
+    width:100%; padding:12px; border:1.5px solid var(--slate-100); border-radius:12px;
+    background:#fff; color:var(--slate-700); font-weight:600; font-size:14px;
+    font-family:inherit; cursor:pointer; margin-top:8px;
+  }
+
+  .hidden{ display:none !important; }
+  .toast{
+    position:fixed; left:16px; right:16px; bottom:20px;
+    background:var(--navy-900); color:#fff; padding:14px 16px;
+    border-radius:12px; font-size:14px; text-align:center;
+    box-shadow:0 6px 18px rgba(0,0,0,.25); z-index:50;
+  }
+  .toast.err{ background:var(--red-500); }
+  .badge{
+    display:inline-block; font-size:11px; font-weight:700; padding:3px 8px;
+    border-radius:20px; background:var(--slate-100); color:var(--navy-900);
+  }
+  .mile-hint{ font-size:11.5px; color:var(--slate-400); margin-top:4px; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <h1>🚚 เช็คอินรถขนส่ง</h1>
+  <p id="driverGreeting">กรอกข้อมูลรถก่อนเริ่มงาน</p>
+  <div class="tracker">
+    <div class="line"></div>
+    <div class="line-fill" id="lineFill" style="width:0%"></div>
+    <div class="step" data-idx="0"><div class="dot"></div><div class="label">ออกเดินทาง</div></div>
+    <div class="step" data-idx="1"><div class="dot"></div><div class="label">ถึงคลัง</div></div>
+    <div class="step" data-idx="2"><div class="dot"></div><div class="label">ปลายทาง</div></div>
+    <div class="step" data-idx="3"><div class="dot"></div><div class="label">ลานจอด</div></div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ===== SCREEN 1: ฟอร์มหลัก ===== -->
+  <section id="screenHome">
+    <div class="card">
+      <h2>📋 ข้อมูลเที่ยวรถ</h2>
+      <div class="field">
+        <label>ชื่อ พขร.</label>
+        <input type="text" id="fDriver" placeholder="เช่น สมชาย ใจดี" />
+      </div>
+      <div class="field">
+        <label>ทะเบียนหัว</label>
+        <input type="text" id="fHead" placeholder="เช่น 70-1234 " />
+      </div>
+      <div class="field">
+        <label>ทะเบียนหาง</label>
+        <input type="text" id="fTail" placeholder="เช่น 70-5678 " />
+      </div>
+      <div class="field">
+        <label>ประเภทสินค้า</label>
+        <input type="text" id="fCargo" placeholder="เช่น เมทานอล,3040" />
+      </div>
+      <div class="field">
+        <label>เลขไมล์ปัจจุบัน (กม.)</label>
+        <input type="number" id="fMileStart" placeholder="กรอกเลขไมล์เริ่มต้น" />
+        <div class="mile-hint">ครั้งต่อไประบบจะแนะนำเลขไมล์ให้อัตโนมัติจากระยะทาง GPS</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>✅ กดเช็คอินตามสถานะ</h2>
+      <div class="status-grid">
+        <button class="status-btn" data-status="ออกเดินทาง"><span class="emoji">🚛</span>ออกเดินทาง</button>
+        <button class="status-btn" data-status="ถึงคลังรับสินค้า"><span class="emoji">🏭</span>ถึงคลังรับสินค้า</button>
+        <button class="status-btn" data-status="ถึงสถานที่ปลายทาง"><span class="emoji">📍</span>ถึงสถานที่ปลายทาง</button>
+        <button class="status-btn" data-status="ถึงลานจอด"><span class="emoji">🅿️</span>ถึงลานจอด</button>
+      </div>
+    </div>
+
+    <div class="card" id="historyCard">
+      <h2>🕓 รายการล่าสุด</h2>
+      <div id="historyList" style="font-size:13px;color:var(--slate-400);">ยังไม่มีการเช็คอิน</div>
+    </div>
+  </section>
+
+  <!-- ===== SCREEN 2: เลือกรายการ + GPS + ยืนยัน ===== -->
+  <section id="screenCheckin" class="hidden">
+    <div class="card">
+      <h2><span id="ciTitle">สถานะ</span> <span class="badge" id="ciBadge"></span></h2>
+      <div class="field">
+        <label id="placeLabel">ชื่อสถานที่</label>
+        <input type="text" id="ciPlace" placeholder="พิมพ์ชื่อสถานที่เอง" />
+      </div>
+      <div id="listContainer"></div>
+    </div>
+
+    <div class="card">
+      <h2>📡 ตำแหน่ง GPS</h2>
+      <div class="gps-box loading" id="gpsBox">
+        <div class="dot-status"></div>
+        <div id="gpsText">กำลังขอตำแหน่ง GPS...</div>
+      </div>
+      <div class="field">
+        <label>เลขไมล์ (กม.) — แก้ไขได้</label>
+        <input type="number" id="ciMile" placeholder="รอคำนวณจาก GPS..." />
+        <div class="mile-hint" id="mileHint"></div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="btnConfirm" disabled>ยืนยันเช็คอิน</button>
+    <button class="btn-secondary" id="btnCancel">ย้อนกลับ</button>
+  </section>
+
+</main>
+
+<script>
+const LIFF_ID = "2011095611-KubIwzAw";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz6ip3AQ4ZNxUwcav-9Y5wOCfxtm32hbqPFHmnfTxK5nyRgdIq5ZhV0bklfU7JkCI3E/exec";
+
+const LIST_ITEMS = {
+  "ออกเดินทาง": ["ตรวจสภาพรถก่อนออกเดินทาง", "เอกสารครบถ้วน", "น้ำมันเต็มถัง"],
+  "ถึงคลังรับสินค้า": ["รับสินค้าครบตามใบสั่ง", "สินค้าชำรุด/ขาด", "รอคิวรับสินค้า"],
+  "ถึงสถานที่ปลายทาง": ["ส่งสินค้าครบ", "ส่งสินค้าไม่ครบ", "ลูกค้าปฏิเสธรับสินค้า"],
+  "ถึงลานจอด": ["จอดพักรถ", "จอดค้างคืน", "ถึงลานจอด"]
+};
+
+const STATUS_ORDER = ["ออกเดินทาง","ถึงคลังรับสินค้า","ถึงสถานที่ปลายทาง","ถึงลานจอด"];
+
+const PLACE_LABELS = {
+  "ออกเดินทาง": { label: "ชื่อสถานที่ต้นทาง", placeholder: "เช่น คลอง2,NT,ลานจอดพระประแดง" },
+  "ถึงคลังรับสินค้า": { label: "ชื่อคลังสินค้า", placeholder: "เช่น คลังสินค้า A จ.สมุทรปราการ" },
+  "ถึงสถานที่ปลายทาง": { label: "ชื่อสถานที่ปลายทาง", placeholder: "เช่น ชื่อสถานที่ส่งสินค้า..." },
+  "ถึงลานจอด": { label: "ชื่อลานจอด", placeholder: "เช่น คลอง2,NT,ลานจอดพระประแดง ..." }
+};
+
+let profile = { userId: "", displayName: "" };
+let currentStatus = "";
+let selectedItem = "";
+let currentGps = null;
+let lastKnown = null;
+
+const $ = (id) => document.getElementById(id);
+
+async function initLiff(){
+  try{
+    await liff.init({ liffId: LIFF_ID });
+    if(!liff.isLoggedIn()){ liff.login(); return; }
+    profile = await liff.getProfile();
+    $("driverGreeting").textContent = "สวัสดีคุณ " + profile.displayName;
+  }catch(err){
+    console.warn("LIFF init ไม่สำเร็จ (อาจกำลังทดสอบนอกแอป LINE):", err);
+    $("driverGreeting").textContent = "โหมดทดสอบ (นอกแอป LINE)";
+  }
+}
+
+function requireFormFilled(){
+  const required = ["fDriver","fHead","fTail","fCargo"];
+  for(const id of required){
+    if(!$(id).value.trim()){
+      showToast("กรุณากรอก " + $(id).previousElementSibling.textContent + " ให้ครบก่อน", true);
+      $(id).focus();
+      return false;
+    }
+  }
+  return true;
+}
+
+function showToast(msg, isErr){
+  const el = document.createElement("div");
+  el.className = "toast" + (isErr ? " err" : "");
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+function updateTracker(status){
+  const idx = STATUS_ORDER.indexOf(status);
+  document.querySelectorAll(".tracker .step").forEach((el, i) => {
+    el.classList.toggle("done", idx > -1 && i < idx);
+    el.classList.toggle("current", i === idx);
+  });
+  const pct = idx > -1 ? (idx / (STATUS_ORDER.length - 1)) * 100 : 0;
+  $("lineFill").style.width = pct + "%";
+}
+
+document.querySelectorAll(".status-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if(!requireFormFilled()) return;
+    currentStatus = btn.dataset.status;
+    selectedItem = "";
+    openCheckinScreen();
+  });
+});
+
+function openCheckinScreen(){
+  $("screenHome").classList.add("hidden");
+  $("screenCheckin").classList.remove("hidden");
+  $("ciTitle").textContent = currentStatus;
+  $("ciBadge").textContent = "ทะเบียนหัว " + $("fHead").value;
+  updateTracker(currentStatus);
+
+  const placeInfo = PLACE_LABELS[currentStatus] || { label: "ชื่อสถานที่", placeholder: "พิมพ์ชื่อสถานที่เอง" };
+  $("placeLabel").textContent = placeInfo.label;
+  $("ciPlace").placeholder = placeInfo.placeholder;
+  $("ciPlace").value = "";
+
+  const container = $("listContainer");
+  container.innerHTML = "";
+  (LIST_ITEMS[currentStatus] || []).forEach((item, i) => {
+    const div = document.createElement("div");
+    div.className = "list-item";
+    div.innerHTML = `<input type="radio" name="listChoice" id="li${i}" value="${item}"><span>${item}</span>`;
+    div.addEventListener("click", () => {
+      selectedItem = item;
+      document.querySelectorAll(".list-item").forEach(x => x.classList.remove("selected"));
+      div.classList.add("selected");
+      div.querySelector("input").checked = true;
+      checkReadyToConfirm();
+    });
+    container.appendChild(div);
+  });
+
+  $("gpsBox").className = "gps-box loading";
+  $("gpsText").textContent = "กำลังขอตำแหน่ง GPS...";
+  $("ciMile").value = "";
+  delete $("ciMile").dataset.userEdited;
+  $("mileHint").textContent = "";
+  currentGps = null;
+  $("btnConfirm").disabled = true;
+
+  fetchLastRecordAndGps();
+}
+
+async function fetchLastRecordAndGps(){
+  const plate = encodeURIComponent($("fHead").value.trim());
+
+  const lastRecordPromise = fetch(`${APPS_SCRIPT_URL}?action=lastRecord&plate=${plate}`)
+    .then(res => res.json())
+    .then(data => { lastKnown = data && data.found ? data.record : null; })
+    .catch(e => {
+      console.warn("ดึงข้อมูลครั้งก่อนไม่สำเร็จ:", e);
+      lastKnown = null;
+    });
+
+  const gpsPromise = new Promise((resolve) => {
+    if(!navigator.geolocation){
+      $("gpsBox").className = "gps-box err";
+      $("gpsText").textContent = "อุปกรณ์นี้ไม่รองรับ GPS";
+      resolve();
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        currentGps = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        $("gpsBox").className = "gps-box ok";
+        $("gpsText").textContent = `พิกัด: ${currentGps.lat.toFixed(5)}, ${currentGps.lng.toFixed(5)}`;
+        resolve();
+      },
+      err => {
+        $("gpsBox").className = "gps-box err";
+        $("gpsText").textContent = "ไม่สามารถขอตำแหน่ง GPS ได้ (" + err.message + ")";
+        resolve();
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  });
+
+  await Promise.all([lastRecordPromise, gpsPromise]);
+
+  if(currentGps){
+    applyMileageSuggestion();
+  }else if(!$("ciMile").dataset.userEdited){
+    $("ciMile").value = $("fMileStart").value || 0;
+    $("mileHint").textContent = "⚠️ ขอ GPS ไม่สำเร็จ กรุณาตรวจ/แก้เลขไมล์เองก่อนยืนยัน";
+  }
+  checkReadyToConfirm();
+}
+
+function haversineKm(lat1, lng1, lat2, lng2){
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function applyMileageSuggestion(){
+  if($("ciMile").dataset.userEdited) return;
+  const baseMile = parseFloat($("fMileStart").value) || 0;
+  if(lastKnown && lastKnown.lat && lastKnown.lng && currentGps){
+    const dist = haversineKm(lastKnown.lat, lastKnown.lng, currentGps.lat, currentGps.lng);
+    const lastMile = parseFloat(lastKnown.mileage);
+    const suggested = (Number.isFinite(lastMile) ? lastMile : baseMile) + dist;
+    $("ciMile").value = suggested.toFixed(1);
+    $("mileHint").textContent = `คำนวณจากระยะทาง GPS ล่าสุด +${dist.toFixed(1)} กม. (แก้ไขได้)`;
+  }else if(lastKnown){
+    const fallback = parseFloat(lastKnown.mileage);
+    $("ciMile").value = Number.isFinite(fallback) ? fallback : (baseMile || 0);
+    $("mileHint").textContent = "⚠️ ครั้งก่อนของทะเบียนนี้ไม่มีพิกัด GPS บันทึกไว้ (อาจเพราะ GPS ขอไม่สำเร็จตอนนั้น) จึงคำนวณระยะทางเพิ่มไม่ได้ กรุณาตรวจ/แก้เลขไมล์เอง";
+  }else if(baseMile){
+    $("ciMile").value = baseMile;
+    $("mileHint").textContent = "ยังไม่มีประวัติของทะเบียนนี้ ใช้เลขไมล์เริ่มต้นที่กรอกไว้ (แก้ไขได้)";
+  }else{
+    $("ciMile").value = 0;
+    $("mileHint").textContent = "⚠️ ยังไม่มีข้อมูลให้อ้างอิง ตั้งเป็น 0 ไว้ก่อน กรุณาแก้เลขไมล์ให้ถูกต้องก่อนยืนยัน";
+  }
+}
+
+function checkReadyToConfirm(){
+  const hasMile = !!$("ciMile").value;
+  const hasPlace = !!$("ciPlace").value.trim();
+  $("btnConfirm").disabled = !(hasMile && hasPlace);
+}
+$("ciMile").addEventListener("input", () => {
+  $("ciMile").dataset.userEdited = "1";
+  checkReadyToConfirm();
+});
+$("ciPlace").addEventListener("input", checkReadyToConfirm);
+
+$("btnCancel").addEventListener("click", () => {
+  $("screenCheckin").classList.add("hidden");
+  $("screenHome").classList.remove("hidden");
+});
+
+$("btnConfirm").addEventListener("click", submitCheckin);
+
+async function submitCheckin(){
+  $("btnConfirm").disabled = true;
+  $("btnConfirm").textContent = "กำลังบันทึก...";
+
+  const payload = {
+    action: "checkin",
+    lineUserId: profile.userId || "",
+    driverName: $("fDriver").value.trim(),
+    headPlate: $("fHead").value.trim(),
+    tailPlate: $("fTail").value.trim(),
+    cargoType: $("fCargo").value.trim(),
+    status: currentStatus,
+    selectedItem: selectedItem,
+    placeName: $("ciPlace").value.trim(),
+    mileage: $("ciMile").value,
+    lat: currentGps ? currentGps.lat : "",
+    lng: currentGps ? currentGps.lng : ""
+  };
+
+  try{
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if(data && data.ok){
+      showToast("บันทึกเช็คอิน \"" + currentStatus + "\" สำเร็จ");
+      addHistoryRow(payload);
+      $("screenCheckin").classList.add("hidden");
+      $("screenHome").classList.remove("hidden");
+    }else{
+      throw new Error(data && data.error ? data.error : "บันทึกไม่สำเร็จ");
+    }
+  }catch(e){
+    showToast("เกิดข้อผิดพลาด: " + e.message, true);
+  }finally{
+    $("btnConfirm").disabled = false;
+    $("btnConfirm").textContent = "ยืนยันเช็คอิน";
+  }
+}
+
+function addHistoryRow(payload){
+  const box = $("historyList");
+  if(box.textContent.includes("ยังไม่มี")) box.innerHTML = "";
+  const row = document.createElement("div");
+  row.style.padding = "8px 0";
+  row.style.borderBottom = "1px solid var(--slate-100)";
+  row.innerHTML = `<strong>${payload.status}</strong> — ${payload.placeName} (${payload.selectedItem})<br>
+    <span style="color:var(--slate-400)">เลขไมล์ ${payload.mileage} กม. · ${new Date().toLocaleTimeString('th-TH')}</span>`;
+  box.prepend(row);
+}
+
+initLiff();
+updateTracker("");
+</script>
+
+</body>
+</html>
